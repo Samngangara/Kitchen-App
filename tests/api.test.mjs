@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createDB} from '../scripts/local-db.mjs';
+import worker from '../dist/server/index.js';
+const db=createDB();
+const run=(path,method='GET',token='',body)=>worker.fetch(new Request('https://test.example'+path,{method,headers:{...(token?{authorization:'Bearer '+token}:{}),'content-type':'application/json'},...(body?{body:JSON.stringify(body)}:{})}),{DB:db});
+test('database CRUD, persistence and isolation',async()=>{
+ const a=await run('/api/pantry','POST');assert.equal(a.status,201);const {token,items}=await a.json();assert.equal(items.length,6);
+ const item={name:'Test oats',quantity:2,unit:'bags',threshold:1,photo:'rice'};
+ const created=await run('/api/items','POST',token,item);assert.equal(created.status,201);
+ const added=(await created.json()).items.find(x=>x.name===item.name);
+ const edited=await run('/api/items/'+added.id,'PUT',token,{...item,quantity:1});assert.equal(edited.status,200);
+ const fresh=await run('/api/items','GET',token);assert.equal((await fresh.json()).items.find(x=>x.id===added.id).quantity,1);
+ const b=await run('/api/pantry','POST');const second=await b.json();assert.equal(second.items.length,6);
+ assert.equal((await run('/api/items/'+added.id,'PUT',second.token,item)).status,404);
+ assert.equal((await run('/api/items','POST',token,{...item,quantity:-1})).status,400);
+ assert.equal((await run('/api/items','GET')).status,401);
+ assert.equal((await run('/api/items','POST',token,item)).status,409);
+});
+test('image and HTML served',async()=>{assert.equal((await run('/')).status,200);assert.equal((await run('/ingredients.webp')).headers.get('content-type'),'image/webp');});
