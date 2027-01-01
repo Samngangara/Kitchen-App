@@ -1,0 +1,10 @@
+name = "smart-pantry-tracker"
+main = "worker/github-pages.js"
+compatibility_date = "2026-12-28"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "smart-pantry-db"
+database_id = "cb12dfef-377c-4a33-ba27-25a18cb2e551"
+
